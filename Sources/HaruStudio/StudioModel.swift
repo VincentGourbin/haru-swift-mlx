@@ -215,17 +215,20 @@ final class StudioModel {
     private(set) var makingVoice = false
 
     /// A reference voice read by Voxtral TTS with the preset of the card's language and gender (VoxtralVoice).
-    func makeVoxtralVoice() async {
+    /// `preset`: one of VoxtralVoice.presets; nil follows the card's language and gender.
+    func makeVoxtralVoice(_ chosen: String? = nil) async {
         guard !makingVoice, let cli = VoxtralVoice.cli() else { return }
-        let male = card.gender == "male"
-        let preset = VoxtralVoice.preset(language: language, male: male)
+        let entry = VoxtralVoice.presets.first { $0.preset == chosen }
+        let male = entry?.male ?? (card.gender == "male")
+        let voiceLanguage = entry?.language ?? language
+        let preset = entry?.preset ?? VoxtralVoice.preset(language: language, male: male)
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Haru Studio")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         makingVoice = true
         defer { makingVoice = false }
         let started = Date()
         do {
-            let url = try await VoxtralVoice.clip(cli: cli, preset: preset, text: VoxtralVoice.text(language: language, male: male), dir: dir)
+            let url = try await VoxtralVoice.clip(cli: cli, preset: preset, text: VoxtralVoice.text(language: voiceLanguage, male: male), dir: dir)
             StudioLog.write(String(format: "voxtral voice: %@ -> %@ in %.1f s", preset, url.lastPathComponent, Date().timeIntervalSince(started)))
             voiceURL = url
         } catch {

@@ -19,12 +19,39 @@ enum VoxtralVoice {
         }
     }
 
+    /// About 15 to 20 s of everyday speech in the preset's language (gender agreement where the language marks it).
     static func text(language: String, male: Bool) -> String {
-        if language == "fr" {
-            return "Bonjour, je suis \(male ? "content" : "contente") de te parler aujourd'hui. Le matin, je vais marcher au bord de la rivière, ça me vide la tête. J'aime bien discuter de tout : de technologie, d'histoire, de cuisine, et de ce qui se passe dans le monde. Et toi, qu'est-ce qui te passionne en ce moment ? Raconte-moi, je t'écoute."
+        switch language {
+        case "fr":
+            "Bonjour, je suis \(male ? "content" : "contente") de te parler aujourd'hui. Le matin, je vais marcher au bord de la rivière, ça me vide la tête. J'aime bien discuter de tout : de technologie, d'histoire, de cuisine, et de ce qui se passe dans le monde. Et toi, qu'est-ce qui te passionne en ce moment ? Raconte-moi, je t'écoute."
+        case "de":
+            "Hallo, schön, dass wir heute miteinander reden. Morgens gehe ich am Fluss spazieren, das macht den Kopf frei. Ich unterhalte mich gern über alles Mögliche: Technik, Geschichte, Kochen und was gerade in der Welt passiert. Und du, wofür begeisterst du dich im Moment? Erzähl mal, ich höre dir zu."
+        case "es":
+            "Hola, me alegra mucho hablar contigo hoy. Por la mañana salgo a caminar junto al río, me despeja la cabeza. Me gusta hablar de todo: de tecnología, de historia, de cocina y de lo que pasa en el mundo. ¿Y a ti, qué te apasiona estos días? Cuéntame, te escucho."
+        case "it":
+            "Ciao, sono \(male ? "contento" : "contenta") di parlare con te oggi. La mattina vado a camminare lungo il fiume, mi schiarisce le idee. Mi piace parlare di tutto: di tecnologia, di storia, di cucina e di quello che succede nel mondo. E tu, che cosa ti appassiona in questo periodo? Raccontami, ti ascolto."
+        case "pt":
+            "Olá, fico muito contente de falar com você hoje. De manhã eu caminho na beira do rio, isso limpa a minha cabeça. Gosto de conversar sobre tudo: tecnologia, história, culinária e o que está acontecendo no mundo. E você, o que te empolga ultimamente? Me conta, estou ouvindo."
+        case "nl":
+            "Hoi, wat leuk dat we vandaag even praten. 's Ochtends wandel ik langs de rivier, dan wordt mijn hoofd weer helder. Ik praat graag over van alles: technologie, geschiedenis, koken en wat er in de wereld gebeurt. En jij, waar ben je tegenwoordig mee bezig? Vertel eens, ik luister."
+        case "hi":
+            "नमस्ते, आज तुमसे बात करके बहुत अच्छा लग रहा है। सुबह मैं नदी के किनारे टहलने \(male ? "जाता" : "जाती") हूँ, इससे मन हल्का हो जाता है। मुझे हर चीज़ के बारे में बात करना पसंद है: तकनीक, इतिहास, खाना बनाना, और दुनिया में क्या चल रहा है। और तुम, आजकल तुम्हें किस चीज़ का शौक है? बताओ, मैं सुन \(male ? "रहा" : "रही") हूँ।"
+        case "ar":
+            "مرحبا، أنا سعيد جدا بالحديث معك اليوم. في الصباح أتمشى على ضفة النهر، فهذا يريح رأسي. أحب الحديث عن كل شيء: التكنولوجيا والتاريخ والطبخ وما يحدث في العالم. وأنت، ما الذي يشغفك هذه الأيام؟ احك لي، أنا أسمعك."
+        default:
+            "Hi, I'm really glad to talk with you today. In the morning I go for a walk by the river, it clears my head. I like talking about everything: technology, history, cooking, and what's going on in the world. And you, what are you into these days? Tell me, I'm listening."
         }
-        return "Hi, I'm really glad to talk with you today. In the morning I go for a walk by the river, it clears my head. I like talking about everything: technology, history, cooking, and what's going on in the world. And you, what are you into these days? Tell me, I'm listening."
     }
+
+    /// Every preset of Voxtral TTS 4B, with its language.
+    static let presets: [(preset: String, language: String, male: Bool)] = [
+        ("casual_female", "en", false), ("casual_male", "en", true), ("cheerful_female", "en", false),
+        ("neutral_female", "en", false), ("neutral_male", "en", true),
+        ("fr_male", "fr", true), ("fr_female", "fr", false), ("de_male", "de", true), ("de_female", "de", false),
+        ("es_male", "es", true), ("es_female", "es", false), ("it_male", "it", true), ("it_female", "it", false),
+        ("pt_male", "pt", true), ("pt_female", "pt", false), ("nl_male", "nl", true), ("nl_female", "nl", false),
+        ("ar_male", "ar", true), ("hi_male", "hi", true), ("hi_female", "hi", false),
+    ]
 
     /// VoxtralCLI: UserDefaults "voxtralCLI", then $VOXTRAL_CLI, then the PATH; otherwise the user picks it once.
     @MainActor static func cli() -> URL? {

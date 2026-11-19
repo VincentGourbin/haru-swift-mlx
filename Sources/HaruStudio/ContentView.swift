@@ -45,8 +45,15 @@ struct ContentView: View {
                         Spacer()
                         Button("Choose…") { pickingVoice = true }
                         if model.makingVoice { ProgressView().controlSize(.small) }
-                        Button("Voxtral") { Task { await model.makeVoxtralVoice() } }
-                            .disabled(model.makingVoice)
+                        Menu("Voxtral") {
+                            Button("Match the card (language and gender)") { Task { await model.makeVoxtralVoice() } }
+                            Divider()
+                            ForEach(VoxtralVoice.presets, id: \.preset) { p in
+                                Button(p.preset) { Task { await model.makeVoxtralVoice(p.preset) } }
+                            }
+                        }
+                        .fixedSize()
+                        .disabled(model.makingVoice)
                             .help("A voice read by Voxtral TTS (convertvoxtral's VoxtralCLI, weights CC BY-NC 4.0: personal use) with the preset of the card's language and gender. Kept on this Mac.")
                         Button("Synthetic") { Task { await model.makeSyntheticVoice() } }
                             .help("A voice made on this Mac by macOS speech synthesis, in the card's language (free to use). Haru speaks a language better with a voice of that language.")
