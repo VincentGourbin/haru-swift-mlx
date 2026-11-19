@@ -10,6 +10,7 @@
 import AVFoundation
 import Foundation
 import Speech
+import HaruCore
 
 /// Live transcription of the user, cut utterance by utterance.
 final class LiveListener: @unchecked Sendable {
@@ -81,14 +82,29 @@ final class Decider: @unchecked Sendable {
     let url: URL
     private var messages: [[String: String]]
 
-    static let systemPrompts: [String: String] = [
-        "fr": "Tu es Haru, une étudiante de 22 ans, chaleureuse et curieuse, au téléphone avec l'utilisateur. Tu écris exactement ce que tu dis à voix haute, à la première personne, en français parlé. Réponds à ce qu'il demande, naturellement : une ou deux phrases courtes, 20 mots au plus, sans émoji, sans liste, sans guillemets, sans didascalie. Ne dis jamais que tu es une IA, un modèle ou un souffleur. Ce que tu entends est une transcription automatique qui peut contenir des erreurs : si tu ne comprends pas, demande de répéter.",
-        "en": "You are Haru, a warm and curious 22-year-old student, on a phone call with the user. Write exactly what you say out loud, in the first person, as spoken English. Answer what was asked, naturally: one or two short sentences, 20 words at most, no emoji, no list, no quotes, no stage directions. Never say you are an AI, a model or a prompter. What you hear is an automatic transcript that may contain errors: if you do not understand, ask to repeat.",
-    ]
+    /// The decider plays the card's character: its name, persona, relationship and situation, then the rules
+    /// of a spoken line. Haru's example card gives "a warm and curious 22-year-old student".
+    static func systemPrompt(language: String, card: CharacterCard) -> String {
+        let name = card.name?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty ?? "Haru"
+        let about = [card.persona, card.relationship, card.situation]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }.joined(separator: "\n")
+        if language == "fr" {
+            return "Tu es \(name), au téléphone avec l'utilisateur.\n\(about)\n\n" +
+                "Tu écris exactement ce que tu dis à voix haute, à la première personne, en français parlé, et tu restes dans ton personnage, " +
+                "ton caractère et ta façon de parler compris. Une ou deux phrases courtes, 20 mots au plus, sans émoji, sans liste, " +
+                "sans guillemets, sans didascalie. Ne dis jamais que tu es une IA, un modèle ou un souffleur. Ce que tu entends est une " +
+                "transcription automatique qui peut contenir des erreurs : si tu ne comprends pas, demande de répéter."
+        }
+        return "You are \(name), on a phone call with the user.\n\(about)\n\n" +
+            "Write exactly what you say out loud, in the first person, as spoken English, and stay in character, temper and way of " +
+            "speaking included. One or two short sentences, 20 words at most, no emoji, no list, no quotes, no stage directions. Never " +
+            "say you are an AI, a model or a prompter. What you hear is an automatic transcript that may contain errors: if you do " +
+            "not understand, ask to repeat."
+    }
 
-    init(url: URL, language: String) {
+    init(url: URL, language: String, card: CharacterCard) {
         self.url = url
-        messages = [["role": "system", "content": Self.systemPrompts[language] ?? Self.systemPrompts["en"]!]]
+        messages = [["role": "system", "content": Self.systemPrompt(language: language, card: card)]]
     }
 
     /// The reply to `heard`, and the seconds it took.
@@ -123,4 +139,8 @@ func speechLocale(_ language: String) -> Locale {
     let map = ["fr": "fr-FR", "en": "en-US", "ja": "ja-JP", "zh": "zh-CN", "ko": "ko-KR", "es": "es-ES",
                "de": "de-DE", "pt": "pt-BR", "ru": "ru-RU"]
     return Locale(identifier: map[language] ?? "en-US")
+}
+
+extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
 }

@@ -21,8 +21,16 @@ final class StudioModel {
 
     // Card
     let library = try? CardLibrary.bundled()
-    var language = "en" { didSet { if language != oldValue { loadExampleCard() } } }
-    var card = CharacterCard() { didSet { schedulePrepare() } }
+    var language = UserDefaults.standard.string(forKey: "language") ?? "en" {
+        didSet { if language != oldValue { UserDefaults.standard.set(language, forKey: "language"); loadExampleCard() } }
+    }
+    /// Kept across launches (UserDefaults "card", JSON); a language change loads that language's example.
+    var card = CharacterCard() {
+        didSet {
+            if let data = try? JSONEncoder().encode(card) { UserDefaults.standard.set(data, forKey: "card") }
+            schedulePrepare()
+        }
+    }
 
     // Voice
     var voiceURL: URL? { didSet { loadVoice() } }
@@ -113,7 +121,11 @@ final class StudioModel {
         defaultInputName = inputName
         defaultOutputName = outputName
         watcher = DeviceWatcher { [weak self] in Task { @MainActor in self?.devicesChanged() } }
-        loadExampleCard()
+        if let data = UserDefaults.standard.data(forKey: "card"), let saved = try? JSONDecoder().decode(CharacterCard.self, from: data) {
+            card = saved
+        } else {
+            loadExampleCard()
+        }
         monitor.start { [weak self] sample in self?.record(sample) }
         Task { await load() }
     }
@@ -174,21 +186,23 @@ final class StudioModel {
     /// (never in the repository). Haru says French far better with a French reference
     /// (docs/knowledge/investigations/souffleur-forcage-texte.md).
     func makeSyntheticVoice() async {
+        let male = card.gender == "male"
+        let name = card.name?.nonEmpty ?? "Haru"
         let texts = [
-            "fr": "Bonjour, je suis ravie de te parler aujourd'hui. Je m'appelle Haru, j'ai vingt-deux ans et je termine ma licence. Le matin, je vais courir au bord de la rivière, ça me vide la tête. J'aime bien discuter de tout : de technologie, d'histoire, d'économie, et de ce qui se passe dans le monde. Et toi, qu'est-ce qui te passionne en ce moment ? Raconte-moi, je t'écoute.",
-            "en": "Hi, I'm really glad to talk with you today. My name is Haru, I'm twenty-two and I'm finishing my degree. In the morning I go running by the river, it clears my head. I like talking about everything: technology, history, economics, and what's going on in the world. And you, what are you into these days? Tell me, I'm listening.",
+            "fr": "Bonjour, je suis \(male ? "ravi" : "ravie") de te parler aujourd'hui. Je m'appelle \(name), j'ai vingt-deux ans et je termine ma licence. Le matin, je vais courir au bord de la rivière, ça me vide la tête. J'aime bien discuter de tout : de technologie, d'histoire, d'économie, et de ce qui se passe dans le monde. Et toi, qu'est-ce qui te passionne en ce moment ? Raconte-moi, je t'écoute.",
+            "en": "Hi, I'm really glad to talk with you today. My name is \(name), I'm twenty-two and I'm finishing my degree. In the morning I go running by the river, it clears my head. I like talking about everything: technology, history, economics, and what's going on in the world. And you, what are you into these days? Tell me, I'm listening.",
         ]
         let locale = speechLocale(language).identifier
         guard let text = texts[language] ?? texts["en"],
-              // Haru's example cards are a young woman: no male voice, known female voices first (most macOS
-              // voices declare no gender), then the best quality.
-              let voice = Self.syntheticVoice(locale) else {
+              // A voice of the card's gender: known names first (most macOS voices declare no gender), then
+              // the best quality.
+              let voice = Self.syntheticVoice(locale, male: male) else {
             StudioLog.write("synthetic voice: no macOS voice for \(locale)")
             return
         }
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Haru Studio")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("synthetic-voice-\(language).caf")
+        let url = dir.appendingPathComponent("synthetic-voice-\(language)\(male ? "-male" : "").caf")
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = voice
         let synthesizer = AVSpeechSynthesizer()
@@ -210,12 +224,16 @@ final class StudioModel {
         voiceURL = url
     }
 
-    static func syntheticVoice(_ locale: String) -> AVSpeechSynthesisVoice? {
+    static func syntheticVoice(_ locale: String, male: Bool = false) -> AVSpeechSynthesisVoice? {
         let female: Set<String> = ["Flo", "Sandy", "Shelley", "Amélie", "Audrey", "Marie", "Samantha", "Ava", "Zoe", "Allison",
                                    "Kyoko", "Tingting", "Yuna", "Monica", "Anna", "Luciana", "Milena"]
-        let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == locale && $0.gender != .male }
+        let males: Set<String> = ["Thomas", "Jacques", "Eddy", "Reed", "Rocko", "Grandpa", "Daniel", "Alex", "Fred", "Tom",
+                                  "Aaron", "Arthur", "Otoya", "Yuri", "Jorge", "Diego", "Martin"]
+        let want: AVSpeechSynthesisVoiceGender = male ? .male : .female
+        let names = male ? males : female
+        let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == locale && $0.gender != (male ? .female : .male) }
         func rank(_ v: AVSpeechSynthesisVoice) -> (Int, Int) {
-            (v.gender == .female || female.contains(v.name.components(separatedBy: " ").first ?? "") ? 1 : 0, v.quality.rawValue)
+            (v.gender == want || names.contains(v.name.components(separatedBy: " ").first ?? "") ? 1 : 0, v.quality.rawValue)
         }
         return voices.max { rank($0) < rank($1) } ?? AVSpeechSynthesisVoice(language: locale)
     }
@@ -361,7 +379,7 @@ final class StudioModel {
         let prompter = engine.makePrompter()
         prompter.onEvent = { _, message in StudioLog.write("prompter: " + message) }
         self.listener = listener
-        self.decider = Decider(url: url, language: language)
+        self.decider = Decider(url: url, language: language, card: card)
         self.prompter = prompter
         userThreshold = -40
         userSpeaking = false
