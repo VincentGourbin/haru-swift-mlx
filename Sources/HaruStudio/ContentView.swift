@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Bindable var model: StudioModel
     @State private var pickingVoice = false
+    @State private var recordingVoice = false
     @State private var saving = false
 
     var body: some View {
@@ -44,6 +45,8 @@ struct ContentView: View {
                         Text(model.voiceURL?.lastPathComponent ?? "No voice").lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Button("Choose…") { pickingVoice = true }
+                        Button("Record…") { recordingVoice = true }
+                            .help("Record your voice reading a short script with acting cues: Haru carries on in the voice and manner of the clip.")
                         if model.makingVoice { ProgressView().controlSize(.small) }
                         Menu("Voxtral") {
                             Button("Match the card (language and gender)") { Task { await model.makeVoxtralVoice() } }
@@ -114,6 +117,7 @@ struct ContentView: View {
             ConversationPane(model: model, saving: $saving)
                 .frame(minWidth: 460)
         }
+        .sheet(isPresented: $recordingVoice) { RecordVoiceSheet(model: model) }
         .fileImporter(isPresented: $pickingVoice, allowedContentTypes: [.audio]) { result in
             if case .success(let url) = result { model.voiceURL = url }
         }
