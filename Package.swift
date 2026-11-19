@@ -54,7 +54,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "HaruStudio",
-            dependencies: ["HaruCore", "HaruAudio"],
+            dependencies: ["HaruCore", "HaruAudio", .product(name: "MLX", package: "mlx-swift")],
             exclude: ["Info.plist"]
         ),
         // MARK: - Tests

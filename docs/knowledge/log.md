@@ -64,3 +64,11 @@
 - Souffleur, boucle complète : `Prompter` (file, relance si voix muette, abandon si l'utilisateur parle, écriture par phrases) + `Scripts/prompter/offline.py` (Voxtral → Gemma 4 E4B local → `--steer-plan`, causal). Anglais, réplique d'un bloc : 24/25 dites (le découpage par phrases fait taire la voix après la première pause : 18/25, désactivé) ; français : 9/25. Le mutisme dépend de l'état de session.
 - Souffleur exclusif (Haru tenu sur PAD entre les répliques) : anglais 25/25, français 25/25 (rappel 80 %), plus de départ muet. Charge GPU : Gemma en continu ne retarde aucune frame ; Voxtral en ligne de commande en boucle en retarde 8 (jusqu'à 508 ms).
 - Haru Studio : souffleur en direct (option « Prompter ») — reconnaissance vocale d'Apple sur l'appareil, langue de la carte, coupée à chaque fin d'intervention (5 frames de silence, seuil adaptatif) → serveur LLM local compatible OpenAI → `Prompter` exclusif dans la boucle temps réel (`HaruEngine.begin(prompter:)`). Bouton « Synthetic » : voix de référence faite par la synthèse de macOS dans la langue de la carte, rangée dans Application Support. Pas encore essayé en conversation réelle.
+
+## 2026-11-19 — Moniteur système dans Haru Studio
+
+Panneau CPU / GPU / Neural Engine / mémoire, échantillonné chaque seconde, sans droits administrateur
+(`SystemMonitor.swift`) : ticks des cœurs et `getrusage` pour le CPU, « Device Utilization % » d'IOAccelerator
+et l'énergie GPU d'IOReport pour le GPU, taux d'interruptions `ane0` d'IOReport pour le Neural Engine
+(M3 Max, macOS 27 : 0/s au repos, 300 à 1000/s sous une charge Vision ; les canaux d'énergie CPU et ANE
+lisent 0 sur ce système). Moyenne et pic de chaque compteur dans le journal à la fin d'une conversation.

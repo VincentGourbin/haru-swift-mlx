@@ -139,6 +139,7 @@ struct ConversationPane: View {
                 if model.stepMs > 0 { Text(String(format: "· frame %.0f ms / 133 ms", model.stepMs)) }
             }
             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            SystemPanel(now: model.system, history: model.systemHistory)
             Lanes(user: model.userLevels, haru: model.modelLevels)
                 .frame(height: 64)
             ScrollViewReader { proxy in
@@ -239,6 +240,72 @@ struct Lanes: View {
             }
         }
         .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+/// CPU, GPU, Neural Engine and memory, with the last minute as a sparkline.
+struct SystemPanel: View {
+    let now: SystemSample
+    let history: [SystemSample]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            tile("CPU", String(format: "%.0f %%", now.cpu),
+                 String(format: "app %.0f %% of a core", now.processCPU), history.map { $0.cpu / 100 }, .blue)
+            tile("GPU", now.gpu.map { String(format: "%.0f %%", $0) } ?? "–",
+                 now.gpuWatts.map { String(format: "%.1f W", $0) } ?? "", history.map { ($0.gpu ?? 0) / 100 }, .orange)
+            tile("Neural Engine", ane(now.aneRate), now.aneRate.map { String(format: "%.0f interrupts/s", $0) } ?? "not readable",
+                 history.map { min(1, ($0.aneRate ?? 0) / 1000) }, .purple)
+            tile("Memory", gb(now.footprint) + " app",
+                 "MLX " + gb(UInt64(now.mlxActive + now.mlxCache)) + " · Mac " + gb(now.systemUsed) + " / " + gb(now.systemTotal, digits: 0),
+                 history.map { Double($0.systemUsed) / Double(max(1, $0.systemTotal)) }, .green)
+        }
+        .help("Sampled once a second. App: Haru Studio itself. The prompter's LLM server is another process: it shows in the CPU, GPU and Mac totals.")
+    }
+
+    private func ane(_ rate: Double?) -> String {
+        guard let rate else { return "–" }
+        return rate < 1 ? "idle" : "active"
+    }
+
+    private func gb(_ bytes: UInt64, digits: Int = 1) -> String {
+        String(format: "%.\(digits)f GB", Double(bytes) / 1e9)
+    }
+
+    private func tile(_ title: String, _ value: String, _ detail: String, _ series: [Double], _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+            Text(value).font(.callout.bold()).monospacedDigit()
+            Text(detail).font(.caption2).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Sparkline(values: series, tint: tint).frame(height: 18)
+        }
+        .padding(6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+/// Values in 0...1, the last 60 at most, newest at the right.
+struct Sparkline: View {
+    let values: [Double]
+    let tint: Color
+    var body: some View {
+        Canvas { context, size in
+            guard values.count > 1 else { return }
+            let step = size.width / 59
+            let x0 = size.width - CGFloat(values.count - 1) * step
+            var line = Path()
+            for (i, v) in values.enumerated() {
+                let p = CGPoint(x: x0 + CGFloat(i) * step, y: size.height * (1 - CGFloat(min(1, max(0, v)))))
+                i == 0 ? line.move(to: p) : line.addLine(to: p)
+            }
+            var area = line
+            area.addLine(to: CGPoint(x: size.width, y: size.height))
+            area.addLine(to: CGPoint(x: x0, y: size.height))
+            area.closeSubpath()
+            context.fill(area, with: .color(tint.opacity(0.2)))
+            context.stroke(line, with: .color(tint), lineWidth: 1.2)
+        }
     }
 }
 

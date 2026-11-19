@@ -92,6 +92,13 @@ final class StudioModel {
     private var userSpeaking = false
     private var lastUserSpeech = 0
 
+    // System: CPU, GPU, Neural Engine and memory, once a second (SystemMonitor)
+    private(set) var system = SystemSample()
+    /// The last 60 samples, oldest first, for the sparklines.
+    private(set) var systemHistory: [SystemSample] = []
+    private let monitor = SystemMonitor()
+    private var liveSystem: [SystemSample] = []
+
     init() {
         if let path = UserDefaults.standard.string(forKey: "voicePath") ?? ProcessInfo.processInfo.environment["HARU_TEST_VOICE"] {
             if FileManager.default.isReadableFile(atPath: path) {
@@ -107,6 +114,7 @@ final class StudioModel {
         defaultOutputName = outputName
         watcher = DeviceWatcher { [weak self] in Task { @MainActor in self?.devicesChanged() } }
         loadExampleCard()
+        monitor.start { [weak self] sample in self?.record(sample) }
         Task { await load() }
     }
 
@@ -429,7 +437,31 @@ final class StudioModel {
                                now, latencyMs.map { String(format: "%.0f ms", $0) } ?? "-", you, haru))
     }
 
+    private func record(_ sample: SystemSample) {
+        system = sample
+        systemHistory.append(sample)
+        if systemHistory.count > 60 { systemHistory.removeFirst(systemHistory.count - 60) }
+        if phase == .live { liveSystem.append(sample) }
+    }
+
+    /// Mean and peak of each counter during the conversation, to the log.
+    private func logSystem() {
+        let samples = liveSystem.dropFirst()  // the first one straddles the start
+        liveSystem = []
+        guard !samples.isEmpty else { return }
+        func stat(_ values: [Double]) -> String {
+            values.isEmpty ? "-" : String(format: "mean %.0f, peak %.0f", values.reduce(0, +) / Double(values.count), values.max()!)
+        }
+        StudioLog.write("system over \(samples.count) s: CPU all cores % \(stat(samples.map(\.cpu))), " +
+                        "app % of a core \(stat(samples.map(\.processCPU))), GPU % \(stat(samples.compactMap(\.gpu))), " +
+                        "GPU W \(stat(samples.compactMap(\.gpuWatts))), ANE interrupts/s \(stat(samples.compactMap(\.aneRate))), " +
+                        String(format: "app footprint peak %.1f GB, Mac used peak %.1f GB of %.0f",
+                               Double(samples.map(\.footprint).max()!) / 1e9, Double(samples.map(\.systemUsed).max()!) / 1e9,
+                               Double(samples.first!.systemTotal) / 1e9))
+    }
+
     func stop() {
+        logSystem()
         meter?.invalidate()
         listener?.stop()
         audio?.stop()
