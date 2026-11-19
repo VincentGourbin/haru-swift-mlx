@@ -186,8 +186,13 @@ final class StudioModel {
     /// Loads a profile into the card; a synthetic voice follows the profile's gender (a voice you chose stays).
     func applyProfile(_ id: String) {
         if id == "haru" { loadExampleCard() } else if let profile = Profile.all.first(where: { $0.id == id }) { card = profile.card(language: language) }
-        guard let current = voiceURL, current.lastPathComponent.hasPrefix("synthetic-voice-") else { return }
+        guard let current = voiceURL else { return }
         let male = card.gender == "male"
+        if current.lastPathComponent.hasPrefix("voxtral-") {
+            if current.lastPathComponent != "voxtral-\(VoxtralVoice.preset(language: language, male: male)).wav" { Task { await makeVoxtralVoice() } }
+            return
+        }
+        guard current.lastPathComponent.hasPrefix("synthetic-voice-") else { return }
         let dir = current.deletingLastPathComponent()
         let stem = "synthetic-voice-\(language)\(male ? "-male" : "")"
         if let existing = ["caf", "wav"].map({ dir.appendingPathComponent("\(stem).\($0)") })
@@ -206,6 +211,28 @@ final class StudioModel {
     /// A reference voice made by macOS speech synthesis in the card's language, kept in Application Support
     /// (never in the repository). Haru says French far better with a French reference
     /// (docs/knowledge/investigations/souffleur-forcage-texte.md).
+    /// True while a reference voice is being made (Synthetic or Voxtral).
+    private(set) var makingVoice = false
+
+    /// A reference voice read by Voxtral TTS with the preset of the card's language and gender (VoxtralVoice).
+    func makeVoxtralVoice() async {
+        guard !makingVoice, let cli = VoxtralVoice.cli() else { return }
+        let male = card.gender == "male"
+        let preset = VoxtralVoice.preset(language: language, male: male)
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Haru Studio")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        makingVoice = true
+        defer { makingVoice = false }
+        let started = Date()
+        do {
+            let url = try await VoxtralVoice.clip(cli: cli, preset: preset, text: VoxtralVoice.text(language: language, male: male), dir: dir)
+            StudioLog.write(String(format: "voxtral voice: %@ -> %@ in %.1f s", preset, url.lastPathComponent, Date().timeIntervalSince(started)))
+            voiceURL = url
+        } catch {
+            StudioLog.write("voxtral voice: \(preset) failed: \(error.localizedDescription)")
+        }
+    }
+
     func makeSyntheticVoice() async {
         let male = card.gender == "male"
         let name = card.name?.nonEmpty ?? "Haru"

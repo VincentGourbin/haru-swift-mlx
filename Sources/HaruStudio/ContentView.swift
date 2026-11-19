@@ -44,6 +44,10 @@ struct ContentView: View {
                         Text(model.voiceURL?.lastPathComponent ?? "No voice").lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Button("Choose…") { pickingVoice = true }
+                        if model.makingVoice { ProgressView().controlSize(.small) }
+                        Button("Voxtral") { Task { await model.makeVoxtralVoice() } }
+                            .disabled(model.makingVoice)
+                            .help("A voice read by Voxtral TTS (convertvoxtral's VoxtralCLI, weights CC BY-NC 4.0: personal use) with the preset of the card's language and gender. Kept on this Mac.")
                         Button("Synthetic") { Task { await model.makeSyntheticVoice() } }
                             .help("A voice made on this Mac by macOS speech synthesis, in the card's language (free to use). Haru speaks a language better with a voice of that language.")
                     }
