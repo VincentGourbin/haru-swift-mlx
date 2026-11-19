@@ -177,6 +177,27 @@ final class StudioModel {
         }
     }
 
+    /// The profile the card matches ("haru" for the language's example card, "" once edited).
+    var profileID: String {
+        if let example = (try? library?.presets(language: language))?.sorted(by: { $0.key < $1.key }).first?.value, example == card { return "haru" }
+        return Profile.all.first { $0.card(language: language) == card }?.id ?? ""
+    }
+
+    /// Loads a profile into the card; a synthetic voice follows the profile's gender (a voice you chose stays).
+    func applyProfile(_ id: String) {
+        if id == "haru" { loadExampleCard() } else if let profile = Profile.all.first(where: { $0.id == id }) { card = profile.card(language: language) }
+        guard let current = voiceURL, current.lastPathComponent.hasPrefix("synthetic-voice-") else { return }
+        let male = card.gender == "male"
+        let dir = current.deletingLastPathComponent()
+        let stem = "synthetic-voice-\(language)\(male ? "-male" : "")"
+        if let existing = ["caf", "wav"].map({ dir.appendingPathComponent("\(stem).\($0)") })
+            .first(where: { FileManager.default.fileExists(atPath: $0.path) }) {
+            if existing != current { voiceURL = existing }
+        } else {
+            Task { await makeSyntheticVoice() }
+        }
+    }
+
     private func loadExampleCard() {
         guard let preset = (try? library?.presets(language: language))?.sorted(by: { $0.key < $1.key }).first?.value else { return }
         card = preset

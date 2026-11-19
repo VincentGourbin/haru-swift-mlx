@@ -18,6 +18,15 @@ struct ContentView: View {
                     Picker("Language", selection: $model.language) {
                         ForEach(model.library?.languages ?? [], id: \.code) { Text($0.label).tag($0.code) }
                     }
+                    Picker("Profile", selection: Binding(get: { model.profileID }, set: { model.applyProfile($0) })) {
+                        Text("Custom").tag("")
+                        Text("Haru (example)").tag("haru")
+                        ForEach(Profile.all) { p in
+                            Text(p.label(language: model.language) + " — " + (model.language == "fr" ? p.fr : p.en).situation)
+                                .lineLimit(1).tag(p.id)
+                        }
+                    }
+                    .help("Ready-made characters, in French and English. Editing a field below makes the card Custom.")
                     TextField("Name", text: field(\.name))
                     TextField("Your name", text: field(\.otherName))
                     Picker("Gender", selection: field(\.gender)) {
