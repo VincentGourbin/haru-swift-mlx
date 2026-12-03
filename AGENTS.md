@@ -66,7 +66,7 @@ En cas d'échec, la sortie donne les 20 premières lignes utiles ; le journal co
 - `eval(model.parameters())` global pendant une conversion de poids.
 - Chemin absolu de ta machine dans un fichier committé ; modifier `parity/*` autrement que par le
   script Python ; committer un poids, une fixture real, un extrait de voix ou un enregistrement.
-- `git push`, upload, publication ; supprimer un fichier sous `reference/` ou `$HARU_MODELS_DIR`.
+- `git push` (et jamais sur `main`, protégée : branche + PR squashée, ouverte par Vincent ou à sa demande), upload, publication ; supprimer un fichier sous `reference/` ou `$HARU_MODELS_DIR`.
 - Tirer du bruit hors de la clé de session : tout tirage passe par `NoiseSource` (clé MLX explicite, jamais l’état global).
 
 ## 6. Gabarits
