@@ -72,3 +72,8 @@ Panneau CPU / GPU / Neural Engine / mémoire, échantillonné chaque seconde, sa
 et l'énergie GPU d'IOReport pour le GPU, taux d'interruptions `ane0` d'IOReport pour le Neural Engine
 (M3 Max, macOS 27 : 0/s au repos, 300 à 1000/s sous une charge Vision ; les canaux d'énergie CPU et ANE
 lisent 0 sur ce système). Moyenne et pic de chaque compteur dans le journal à la fin d'une conversation.
+
+## 2026-12-04 — Dépôt mis au standard de yue2-mlx-swift
+- Poussé sur `origin/main` les 6 commits de Haru Studio du 2026-11-19, vérifiés avant (aucun chemin local, adresse, audio ni binaire).
+- `main` protégée par un ruleset copié de yue2-mlx-swift (« main: PR required » : pas de suppression, pas de force-push, PR obligatoire sans approbation requise, squash seul) ; dépôt en squash seul, branche supprimée au merge ; sujets GitHub ajoutés.
+- Doc utilisateur en anglais : README (tableau de documentation, démarrage, parité, arborescence), `docs/CLI.md`, `docs/API.md`, `docs/Studio.md`, `docs/Benchmarks.md` (chiffres repris de `benchmarks/` uniquement), `docs/Weights.md`, `CHANGELOG.md` (Unreleased). CLAUDE.md : architecture à jour, règle git et doc.

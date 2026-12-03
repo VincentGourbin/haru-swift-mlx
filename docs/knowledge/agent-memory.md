@@ -12,8 +12,10 @@
   généré dans le dépôt. Pas d'upload HF ni de release sans accord explicite.
 - Décisions G-0 : bf16 par défaut, voix de test locale via `HARU_TEST_VOICE`, app autonome (D8-D11).
 
-## État (2026-11-17)
-- T-0.1 validée (squelette, `haru info`) ; poids téléchargés ; T-0.2 en attente d'accord (venv amont).
+## État (2026-12-04)
+- Jalons 0 à 4 validés (2026-11-17) ; GATE G-4 posée (Vincent converse dans Haru Studio). Depuis : tours, rejeu forcé, annulation d'écho, souffleur (`Prompter`), app (profils, voix Voxtral / enregistrée / synthétique, moniteur système).
+- Suite : décomposer les 117 ms de latence sur vrai matériel, Jalon 5 (compile par couche, profils, endurance 60 min), fixtures tiny pour la CI.
+- `main` protégée depuis le 2026-12-04 : plus de push direct ; branche + PR, merge squashé seul autorisé. Doc utilisateur : `README.md`, `docs/{CLI,API,Studio,Benchmarks,Weights}.md`, `CHANGELOG.md` (section Unreleased, aucune version publiée).
 
 ## Pièges durables
 - Haru = une position par trame : régime matrice-vecteur borné par la bande passante, GPU inactif
